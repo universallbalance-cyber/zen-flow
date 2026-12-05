@@ -66,6 +66,30 @@
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
     <script>
+      // Installed (Home Screen) iPhone app: the browser can report a page height that is a little
+      // shorter than the screen, which leaves a band under the tab bar. When that happens, size the
+      // app to the full screen height. In every other case this does nothing.
+      (function () {
+        function fit() {
+          var root = document.getElementById('root');
+          if (!root) return;
+          var standalone =
+            window.navigator.standalone === true ||
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+          var portrait = window.innerHeight > window.innerWidth;
+          var gap = window.screen.height - window.innerHeight;
+          if (standalone && portrait && gap > 0 && gap <= 80) {
+            root.style.height = window.screen.height + 'px';
+          } else {
+            root.style.height = '';
+          }
+        }
+        fit();
+        window.addEventListener('resize', fit);
+        window.addEventListener('orientationchange', function () { setTimeout(fit, 250); });
+        window.addEventListener('load', fit);
+      })();
+
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () {
           navigator.serviceWorker.register('/sw.js');
