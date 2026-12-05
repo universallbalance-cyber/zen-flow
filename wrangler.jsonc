@@ -1,0 +1,15 @@
+{
+  "name": "zen-flow",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-01-01",
+  // Keep variables you set in the Cloudflare dashboard when this file is deployed.
+  "keep_vars": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Only /api/* runs the Worker; page and image requests are served as static files.
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true }
+}
