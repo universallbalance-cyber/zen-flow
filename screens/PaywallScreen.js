@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, ActivityIndicator } from "react-native";
 import { storeToken } from "../data/entitlement";
 import { RestoreCodeBox } from "../components/RestoreCode";
+import { InstallSteps, InstallHint } from "../components/InstallHelp";
 
 const BG = "#1a2535";
 const CARD = "#223044";
@@ -122,6 +123,9 @@ export default function PaywallScreen({ onUnlock }) {
               <Text style={styles.continueText}>Continue</Text>
             </TouchableOpacity>
           </View>
+          <View style={{ width: "100%", maxWidth: 360 }}>
+            <InstallSteps afterPurchase />
+          </View>
         </View>
       </SafeAreaView>
     );
@@ -186,6 +190,7 @@ export default function PaywallScreen({ onUnlock }) {
             </View>
           )}
         </View>
+        <InstallHint />
       </View>
     </SafeAreaView>
   );
