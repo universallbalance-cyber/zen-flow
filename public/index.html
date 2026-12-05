@@ -23,6 +23,28 @@
       body {
         height: 100%;
       }
+      /* Dark page background so no white shows if the app does not fill the screen. */
+      html,
+      body {
+        background-color: #1a2535;
+      }
+      /* Installed (Home Screen) app: fill the full screen height, including under the status bar. */
+      @media (display-mode: standalone) {
+        html,
+        body,
+        #root {
+          height: 100vh;
+        }
+      }
+      @supports (height: 100dvh) {
+        @media (display-mode: standalone) {
+          html,
+          body,
+          #root {
+            height: 100dvh;
+          }
+        }
+      }
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {
         overflow: hidden;
