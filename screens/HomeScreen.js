@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, SafeAreaView,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getDailyAffirmation, getDailyPose } from "../data/poses";
 import { PoseImage } from "../components/PoseImage";
 import RestoreCodeLink from "../components/RestoreCode";
@@ -12,8 +13,26 @@ const TEAL = "#2dd4c0";
 const TEXT = "#d0dcea";
 const MUTED = "#a0b0c8";
 
+// Remember "affirmation complete" for the rest of today, even after the app is closed.
+const AFFIRMATION_DONE_KEY = "zenflow.affirmationDone";
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export default function HomeScreen() {
   const [completed, setCompleted] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(AFFIRMATION_DONE_KEY)
+      .then((saved) => { if (saved === todayKey()) setCompleted(true); })
+      .catch(() => {});
+  }, []);
+
+  const markComplete = () => {
+    setCompleted(true);
+    AsyncStorage.setItem(AFFIRMATION_DONE_KEY, todayKey()).catch(() => {});
+  };
   const affirmation = getDailyAffirmation();
   const pose = getDailyPose();
 
@@ -35,7 +54,7 @@ export default function HomeScreen() {
           <Text style={styles.affirmationText}>"{affirmation}"</Text>
           <TouchableOpacity
             style={[styles.btn, completed && styles.btnDone]}
-            onPress={() => setCompleted(true)}
+            onPress={markComplete}
             disabled={completed}
           >
             <Text style={[styles.btnText, completed && styles.btnTextDone]}>
