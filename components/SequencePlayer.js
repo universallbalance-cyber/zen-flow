@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Modal, View, Text, TouchableOpacity, StyleSheet, SafeAreaView } from "react-native";
+import { Modal, View, Text, TouchableOpacity, StyleSheet, SafeAreaView, ScrollView } from "react-native";
 import * as Speech from "expo-speech";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { PoseImage } from "./PoseImage";
 
 const BG = "#1a2535";
@@ -27,11 +28,40 @@ function buildSteps(poses, bothSides) {
   return steps;
 }
 
-function say(text) {
+const SPEEDS = {
+  Normal: { rate: 0.9, pitch: 1.0 },
+  Slow: { rate: 0.75, pitch: 1.0 },
+  Calm: { rate: 0.7, pitch: 0.9 },
+};
+const VOICE_PREF_KEY = "zenflow.voice";
+
+function say(text, prefs) {
   try {
     Speech.stop();
-    Speech.speak(text, { rate: 0.9 });
+    const speed = SPEEDS[(prefs && prefs.speed) || "Normal"] || SPEEDS.Normal;
+    const options = { rate: speed.rate, pitch: speed.pitch };
+    if (prefs && prefs.voiceId) options.voice = prefs.voiceId;
+    Speech.speak(text, options);
   } catch (e) {}
+}
+
+// English voices installed on this device, best quality first. Gives up after 2.5s
+// so a browser that never reports voices can't hang the screen.
+async function loadVoices() {
+  try {
+    const all = await Promise.race([
+      Speech.getAvailableVoicesAsync(),
+      new Promise((resolve) => setTimeout(() => resolve([]), 2500)),
+    ]);
+    const seen = new Set();
+    return (all || [])
+      .filter((v) => v && /^en/i.test(v.language || ""))
+      .sort((a, b) => (b.quality === "Enhanced") - (a.quality === "Enhanced") || a.name.localeCompare(b.name))
+      .filter((v) => (seen.has(v.name) ? false : seen.add(v.name)))
+      .slice(0, 14);
+  } catch (e) {
+    return [];
+  }
 }
 
 function labelFor(step) {
@@ -43,6 +73,10 @@ export default function SequencePlayer({ visible, title, poses, onClose }) {
   const [holdSeconds, setHoldSeconds] = useState(30);
   const [voiceOn, setVoiceOn] = useState(true);
   const [bothSides, setBothSides] = useState(false);
+  const [voices, setVoices] = useState([]);
+  const [voiceId, setVoiceId] = useState(null); // null = device default
+  const [speed, setSpeed] = useState("Normal");
+  const prefs = { voiceId, speed };
   const [index, setIndex] = useState(0);
   const [remaining, setRemaining] = useState(30);
   const [paused, setPaused] = useState(false);
@@ -56,6 +90,16 @@ export default function SequencePlayer({ visible, title, poses, onClose }) {
       setStage("ready");
       setIndex(0);
       setPaused(false);
+      loadVoices().then(setVoices);
+      AsyncStorage.getItem(VOICE_PREF_KEY).then((raw) => {
+        try {
+          const saved = raw ? JSON.parse(raw) : null;
+          if (saved) {
+            setVoiceId(saved.voiceId || null);
+            if (SPEEDS[saved.speed]) setSpeed(saved.speed);
+          }
+        } catch (e) {}
+      }).catch(() => {});
     } else {
       try { Speech.stop(); } catch (e) {}
     }
@@ -75,13 +119,13 @@ export default function SequencePlayer({ visible, title, poses, onClose }) {
   const goTo = (next) => {
     if (next >= steps.length) {
       setStage("done");
-      if (voiceOn) say("Sequence complete. Namaste.");
+      if (voiceOn) say("Sequence complete. Namaste.", prefs);
       return;
     }
     const target = Math.max(0, next);
     setIndex(target);
     setRemaining(holdSeconds);
-    if (voiceOn) say(labelFor(steps[target]));
+    if (voiceOn) say(labelFor(steps[target]), prefs);
   };
 
   const start = () => {
@@ -90,7 +134,21 @@ export default function SequencePlayer({ visible, title, poses, onClose }) {
     setRemaining(holdSeconds);
     setPaused(false);
     // Speak straight from the tap so mobile browsers allow audio.
-    if (voiceOn) say(`Let's begin. ${labelFor(steps[0])}`);
+    if (voiceOn) say(`Let's begin. ${labelFor(steps[0])}`, prefs);
+  };
+
+  const savePrefs = (next) => {
+    AsyncStorage.setItem(VOICE_PREF_KEY, JSON.stringify(next)).catch(() => {});
+  };
+  const pickVoice = (id) => {
+    setVoiceId(id);
+    savePrefs({ voiceId: id, speed });
+    say("Welcome to Zen Flow. Breathe in, breathe out.", { voiceId: id, speed });
+  };
+  const pickSpeed = (name) => {
+    setSpeed(name);
+    savePrefs({ voiceId, speed: name });
+    say("Welcome to Zen Flow. Breathe in, breathe out.", { voiceId, speed: name });
   };
 
   const toggleVoice = () => {
@@ -120,7 +178,7 @@ export default function SequencePlayer({ visible, title, poses, onClose }) {
         </View>
 
         {stage === "ready" && (
-          <View style={styles.center}>
+          <ScrollView contentContainerStyle={styles.readyScroll} showsVerticalScrollIndicator={false}>
             <Text style={styles.title}>{title || "Your Sequence"}</Text>
             <Text style={styles.meta}>
               {steps.length} step{steps.length !== 1 ? "s" : ""} · {fmt(steps.length * holdSeconds)} total
@@ -140,10 +198,42 @@ export default function SequencePlayer({ visible, title, poses, onClose }) {
             <TouchableOpacity style={styles.sideToggle} onPress={() => setBothSides(!bothSides)}>
               <Text style={styles.sideToggleText}>{bothSides ? "☑" : "☐"} Both sides for one-sided poses with no side chosen</Text>
             </TouchableOpacity>
+            <Text style={styles.label}>Voice speed</Text>
+            <View style={styles.holdRow}>
+              {Object.keys(SPEEDS).map((name) => (
+                <TouchableOpacity
+                  key={name}
+                  style={[styles.holdChip, speed === name && styles.holdChipActive]}
+                  onPress={() => pickSpeed(name)}
+                >
+                  <Text style={[styles.holdText, speed === name && styles.holdTextActive]}>{name}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Text style={styles.label}>Voice (tap one to hear it)</Text>
+            <View style={styles.voiceWrap}>
+              <TouchableOpacity
+                style={[styles.holdChip, voiceId === null && styles.holdChipActive]}
+                onPress={() => pickVoice(null)}
+              >
+                <Text style={[styles.holdText, voiceId === null && styles.holdTextActive]}>Default</Text>
+              </TouchableOpacity>
+              {voices.map((v) => (
+                <TouchableOpacity
+                  key={v.identifier}
+                  style={[styles.holdChip, voiceId === v.identifier && styles.holdChipActive]}
+                  onPress={() => pickVoice(v.identifier)}
+                >
+                  <Text style={[styles.holdText, voiceId === v.identifier && styles.holdTextActive]}>
+                    {v.name}{v.quality === "Enhanced" ? " ★" : ""}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
             <TouchableOpacity style={styles.startBtn} onPress={start} activeOpacity={0.85}>
               <Text style={styles.startText}>▶ Start</Text>
             </TouchableOpacity>
-          </View>
+          </ScrollView>
         )}
 
         {stage === "playing" && step && (
@@ -202,7 +292,9 @@ const styles = StyleSheet.create({
   title: { color: TEAL, fontSize: 28, fontWeight: "600", textAlign: "center" },
   meta: { color: MUTED, fontSize: 14, marginTop: 6, marginBottom: 24 },
   label: { color: TEXT, fontSize: 14, marginBottom: 10 },
-  holdRow: { flexDirection: "row", gap: 10, marginBottom: 20 },
+  holdRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10, marginBottom: 20 },
+  voiceWrap: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8, marginBottom: 24, maxWidth: 360 },
+  readyScroll: { flexGrow: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 20, paddingVertical: 24 },
   sideToggle: { marginBottom: 28, paddingVertical: 6 },
   sideToggleText: { color: TEXT, fontSize: 14 },
   holdChip: { backgroundColor: CARD, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8 },
