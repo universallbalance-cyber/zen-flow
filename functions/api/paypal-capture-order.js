@@ -48,6 +48,7 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ token });
   } catch (err) {
     console.error('paypal-capture-order error', err);
-    return Response.json({ error: 'Internal error' }, { status: 500 });
+    // The reason is only a short message such as "PayPal OAuth failed with status 401"; it never contains secrets.
+    return Response.json({ error: 'Internal error', reason: String((err && err.message) || err) }, { status: 500 });
   }
 }
