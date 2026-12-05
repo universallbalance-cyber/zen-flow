@@ -34,6 +34,9 @@ const SPEEDS = {
   Calm: { rate: 0.7, pitch: 0.9 },
 };
 const VOICE_PREF_KEY = "zenflow.voice";
+// Only these voices are offered (plus the device default). Matches the start of the voice name,
+// so "Karen" also matches "Karen (Enhanced)". A voice the phone doesn't have is simply not shown.
+const ALLOWED_VOICES = ["Karen", "Daniel"];
 
 function say(text, prefs) {
   try {
@@ -56,6 +59,7 @@ async function loadVoices() {
     const seen = new Set();
     return (all || [])
       .filter((v) => v && /^en/i.test(v.language || ""))
+      .filter((v) => ALLOWED_VOICES.some((n) => (v.name || "").toLowerCase().startsWith(n.toLowerCase())))
       .sort((a, b) => (b.quality === "Enhanced") - (a.quality === "Enhanced") || a.name.localeCompare(b.name))
       .filter((v) => (seen.has(v.name) ? false : seen.add(v.name)))
       .slice(0, 14);
@@ -74,6 +78,7 @@ export default function SequencePlayer({ visible, title, poses, onClose }) {
   const [voiceOn, setVoiceOn] = useState(true);
   const [bothSides, setBothSides] = useState(false);
   const [voices, setVoices] = useState([]);
+  const [voicesLoaded, setVoicesLoaded] = useState(false);
   const [voiceId, setVoiceId] = useState(null); // null = device default
   const [speed, setSpeed] = useState("Normal");
   const prefs = { voiceId, speed };
@@ -90,7 +95,8 @@ export default function SequencePlayer({ visible, title, poses, onClose }) {
       setStage("ready");
       setIndex(0);
       setPaused(false);
-      loadVoices().then(setVoices);
+      setVoicesLoaded(false);
+      loadVoices().then((list) => { setVoices(list); setVoicesLoaded(true); });
       AsyncStorage.getItem(VOICE_PREF_KEY).then((raw) => {
         try {
           const saved = raw ? JSON.parse(raw) : null;
@@ -104,6 +110,14 @@ export default function SequencePlayer({ visible, title, poses, onClose }) {
       try { Speech.stop(); } catch (e) {}
     }
   }, [visible]);
+
+  // A previously saved voice that is no longer offered falls back to the device default.
+  useEffect(() => {
+    if (voicesLoaded && voiceId && !voices.some((v) => v.identifier === voiceId)) {
+      setVoiceId(null);
+      AsyncStorage.setItem(VOICE_PREF_KEY, JSON.stringify({ voiceId: null, speed })).catch(() => {});
+    }
+  }, [voicesLoaded, voices, voiceId]);
 
   // Countdown. One tick per second while playing.
   useEffect(() => {
