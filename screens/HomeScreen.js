@@ -4,6 +4,7 @@ import {
 } from "react-native";
 import { getDailyAffirmation, getDailyPose } from "../data/poses";
 import { PoseImage } from "../components/PoseImage";
+import RestoreCodeLink from "../components/RestoreCode";
 
 const BG = "#1a2535";
 const CARD = "#223044";
@@ -74,6 +75,7 @@ export default function HomeScreen() {
             </View>
           ))}
         </View>
+        <RestoreCodeLink />
         <View style={{ height: 24 }} />
       </ScrollView>
     </SafeAreaView>

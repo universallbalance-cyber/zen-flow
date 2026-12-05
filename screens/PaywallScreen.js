@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, ActivityIndicator } from "react-native";
 import { storeToken } from "../data/entitlement";
+import { RestoreCodeBox } from "../components/RestoreCode";
 
 const BG = "#1a2535";
 const CARD = "#223044";
@@ -18,6 +19,7 @@ export default function PaywallScreen({ onUnlock }) {
   const [showRestore, setShowRestore] = useState(false);
   const [restoreCode, setRestoreCode] = useState("");
   const [restoreState, setRestoreState] = useState("idle"); // idle | checking | error
+  const [purchasedCode, setPurchasedCode] = useState(null); // shown once after payment
 
   const redeemCode = async () => {
     const code = restoreCode.trim();
@@ -64,7 +66,7 @@ export default function PaywallScreen({ onUnlock }) {
             if (!res.ok) throw new Error("Payment could not be completed");
             const { token } = await res.json();
             await storeToken(token);
-            if (!cancelled) onUnlock();
+            if (!cancelled) setPurchasedCode(token);
           },
           onError: () => {
             if (!cancelled) setStatus("error");
@@ -106,6 +108,24 @@ export default function PaywallScreen({ onUnlock }) {
       }
     };
   }, [onUnlock]);
+
+  if (purchasedCode) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.center}>
+          <Text style={styles.emoji}>🪷</Text>
+          <Text style={styles.title}>Thank you!</Text>
+          <View style={styles.card}>
+            <Text style={styles.pitch}>Payment complete. Here is your restore code.</Text>
+            <RestoreCodeBox code={purchasedCode} />
+            <TouchableOpacity style={styles.continueBtn} onPress={onUnlock} activeOpacity={0.85}>
+              <Text style={styles.continueText}>Continue</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -204,5 +224,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     alignItems: "center",
   },
+  continueBtn: { marginTop: 18, backgroundColor: TEAL, borderRadius: 50, paddingVertical: 12, alignItems: "center" },
+  continueText: { color: "#0e1f2e", fontSize: 15, fontWeight: "600" },
   restoreBtnText: { color: TEAL, fontSize: 13, fontWeight: "600" },
 });
