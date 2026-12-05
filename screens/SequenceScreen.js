@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import {
   View, Text, ScrollView, TouchableOpacity, StyleSheet, SafeAreaView,
-  TextInput, Alert, Modal, FlatList, Share,
+  TextInput, Modal, FlatList, Share,
 } from "react-native";
 import { poses, categories } from "../data/poses";
+import { notify, confirmAction } from "../utils/dialog";
 import { PoseThumbnail } from "../components/PoseImage";
 import SequencePlayer from "../components/SequencePlayer";
 
@@ -28,6 +29,7 @@ export default function SequenceScreen() {
     setSequence((prev) => [...prev, { ...pose, uid: Date.now() + Math.random() }]);
     setModalVisible(false);
   };
+  const setSide = (uid, side) => setSequence((prev) => prev.map((p) => (p.uid === uid ? { ...p, side } : p)));
   const removePose = (uid) => setSequence((prev) => prev.filter((p) => p.uid !== uid));
   const movePose = (index, direction) => {
     const newSeq = [...sequence];
@@ -38,7 +40,7 @@ export default function SequenceScreen() {
   };
 
   const saveSequence = () => {
-    if (sequence.length === 0) { Alert.alert("Empty Sequence", "Add at least one pose before saving."); return; }
+    if (sequence.length === 0) { notify("Empty Sequence", "Add at least one pose before saving."); return; }
     const newSeq = {
       id: Date.now(),
       name: sequenceName || "Untitled Sequence",
@@ -46,29 +48,20 @@ export default function SequenceScreen() {
       createdAt: new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
     };
     setSavedSequences((prev) => [newSeq, ...prev]);
-    Alert.alert("Saved!", `"${newSeq.name}" has been saved.`);
+    notify("Saved!", `"${newSeq.name}" has been saved.`);
   };
 
-  const clearSequence = () => Alert.alert("Clear Sequence", "Remove all poses?", [
-    { text: "Cancel", style: "cancel" },
-    { text: "Clear", style: "destructive", onPress: () => setSequence([]) },
-  ]);
+  const clearSequence = () => confirmAction("Clear Sequence", "Remove all poses?", "Clear", () => setSequence([]));
 
-  const deleteSaved = (id) => Alert.alert("Delete Sequence", "Are you sure?", [
-    { text: "Cancel", style: "cancel" },
-    { text: "Delete", style: "destructive", onPress: () => setSavedSequences((prev) => prev.filter((s) => s.id !== id)) },
-  ]);
+  const deleteSaved = (id) => confirmAction("Delete Sequence", "Are you sure?", "Delete", () => setSavedSequences((prev) => prev.filter((s) => s.id !== id)));
 
-  const loadSequence = (saved) => Alert.alert("Load Sequence", `Load "${saved.name}"?`, [
-    { text: "Cancel", style: "cancel" },
-    { text: "Load", onPress: () => { setSequence(saved.poses.map((p) => ({ ...p, uid: Date.now() + Math.random() }))); setSequenceName(saved.name); setViewingSaved(null); } },
-  ]);
+  const loadSequence = (saved) => confirmAction("Load Sequence", `Load "${saved.name}"?`, "Load", () => { setSequence(saved.poses.map((p) => ({ ...p, uid: Date.now() + Math.random() }))); setSequenceName(saved.name); setViewingSaved(null); });
 
   const buildShareText = (posesArr, name, createdAt) => {
     const lines = [
       `🧘 Zen Flow — ${name}`,
       `${"─".repeat(28)}`,
-      ...posesArr.map((p, i) => `${i + 1}. ${p.name} (${p.sanskrit})\n   ${p.category} · ${p.duration}`),
+      ...posesArr.map((p, i) => `${i + 1}. ${p.name}${p.side ? ` – ${p.side} side` : ""} (${p.sanskrit})\n   ${p.category} · ${p.duration}`),
       `${"─".repeat(28)}`,
       `${posesArr.length} poses · ${createdAt}`,
       `\nShared from Zen Flow 🪷`,
@@ -78,14 +71,14 @@ export default function SequenceScreen() {
 
   const shareSequence = async (posesArr, name, createdAt) => {
     if (posesArr.length === 0) {
-      Alert.alert("Nothing to share", "Add some poses to your sequence first.");
+      notify("Nothing to share", "Add some poses to your sequence first.");
       return;
     }
     try {
       const message = buildShareText(posesArr, name, createdAt);
       await Share.share({ message, title: `Zen Flow — ${name}` });
     } catch (e) {
-      Alert.alert("Share failed", "Unable to share at this time.");
+      notify("Share failed", "Unable to share at this time.");
     }
   };
 
@@ -128,8 +121,21 @@ export default function SequenceScreen() {
           <View key={pose.uid} style={styles.seqItem}>
             <PoseThumbnail poseId={pose.id} size={48} />
             <View style={styles.seqInfo}>
-              <Text style={styles.seqName}>{pose.name}</Text>
+              <Text style={styles.seqName}>{pose.name}{pose.side ? ` · ${pose.side}` : ""}</Text>
               <Text style={styles.seqMeta}>{pose.category} · {pose.duration}</Text>
+              {/each side/i.test(pose.duration || "") && (
+                <View style={styles.sideRow}>
+                  {["Left", "Right"].map((sd) => (
+                    <TouchableOpacity
+                      key={sd}
+                      style={[styles.sideChip, pose.side === sd && styles.sideChipActive]}
+                      onPress={() => setSide(pose.uid, pose.side === sd ? null : sd)}
+                    >
+                      <Text style={[styles.sideChipText, pose.side === sd && styles.sideChipTextActive]}>{sd}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
             </View>
             <View style={styles.seqActions}>
               <TouchableOpacity onPress={() => movePose(index, -1)} style={styles.arrowBtn}><Text style={styles.arrowText}>▲</Text></TouchableOpacity>
@@ -187,7 +193,7 @@ export default function SequenceScreen() {
                 {viewingSaved === saved.id && (
                   <View style={styles.savedBody}>
                     {saved.poses.map((p, i) => (
-                      <Text key={i} style={styles.savedPoseItem}>{i + 1}. {p.name}</Text>
+                      <Text key={i} style={styles.savedPoseItem}>{i + 1}. {p.name}{p.side ? ` · ${p.side}` : ""}</Text>
                     ))}
                     <View style={styles.savedBtnRow}>
                       <TouchableOpacity style={styles.playSavedBtn} onPress={() => setPlayer({ title: saved.name, poses: saved.poses })}>
@@ -279,6 +285,11 @@ const styles = StyleSheet.create({
   seqInfo: { flex: 1 },
   seqName: { color: TEXT, fontSize: 14, fontWeight: "500" },
   seqMeta: { color: MUTED, fontSize: 11, marginTop: 2 },
+  sideRow: { flexDirection: "row", gap: 6, marginTop: 6 },
+  sideChip: { borderWidth: 1, borderColor: "#2dd4c060", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 3 },
+  sideChipActive: { backgroundColor: TEAL, borderColor: TEAL },
+  sideChipText: { color: MUTED, fontSize: 11 },
+  sideChipTextActive: { color: "#0e1f2e", fontWeight: "600" },
   seqActions: { flexDirection: "row", alignItems: "center", gap: 6 },
   arrowBtn: { padding: 4 },
   arrowText: { color: MUTED, fontSize: 12 },

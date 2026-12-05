@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { notify, confirmAction } from "../utils/dialog";
 import {
   View,
   Text,
@@ -7,7 +8,6 @@ import {
   StyleSheet,
   SafeAreaView,
   TextInput,
-  Alert,
   Modal,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -76,7 +76,7 @@ export default function JournalScreen() {
 
   const saveEntry = () => {
     if (!entryText.trim()) {
-      Alert.alert("Empty Entry", "Please write something before saving.");
+      notify("Empty Entry", "Please write something before saving.");
       return;
     }
     const today = new Date().toLocaleDateString("en-US", {
@@ -95,21 +95,14 @@ export default function JournalScreen() {
     if (mode === "prompted") {
       setSelectedPrompt(getRandomPrompt());
     }
-    Alert.alert("Saved", "Your journal entry has been saved.");
+    notify("Saved", "Your journal entry has been saved.");
   };
 
   const deleteEntry = (id) => {
-    Alert.alert("Delete Entry", "Are you sure you want to delete this entry?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          setEntries((prev) => prev.filter((e) => e.id !== id));
-          setViewingEntry(null);
-        },
-      },
-    ]);
+    confirmAction("Delete Entry", "Are you sure you want to delete this entry?", "Delete", () => {
+      setEntries((prev) => prev.filter((e) => e.id !== id));
+      setViewingEntry(null);
+    });
   };
 
   const startEdit = (entry) => {

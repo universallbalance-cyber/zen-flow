@@ -11,11 +11,13 @@ const MUTED = "#a0b0c8";
 
 const HOLD_OPTIONS = [15, 30, 45, 60];
 
-// Poses held "each side" play twice: right, then left.
-function buildSteps(poses) {
+// By default each pose plays once. With "both sides" on, poses held "each side" play twice.
+function buildSteps(poses, bothSides) {
   const steps = [];
   poses.forEach((pose) => {
-    if (/each side/i.test(pose.duration || "")) {
+    if (pose.side) {
+      steps.push({ pose, side: `${pose.side} side` });
+    } else if (bothSides && /each side/i.test(pose.duration || "")) {
       steps.push({ pose, side: "Right side" });
       steps.push({ pose, side: "Left side" });
     } else {
@@ -40,11 +42,12 @@ export default function SequencePlayer({ visible, title, poses, onClose }) {
   const [stage, setStage] = useState("ready"); // ready | playing | done
   const [holdSeconds, setHoldSeconds] = useState(30);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [bothSides, setBothSides] = useState(false);
   const [index, setIndex] = useState(0);
   const [remaining, setRemaining] = useState(30);
   const [paused, setPaused] = useState(false);
 
-  const steps = buildSteps(poses || []);
+  const steps = buildSteps(poses || [], bothSides);
   const step = steps[index];
 
   // Reset whenever the player is opened.
@@ -134,6 +137,9 @@ export default function SequencePlayer({ visible, title, poses, onClose }) {
                 </TouchableOpacity>
               ))}
             </View>
+            <TouchableOpacity style={styles.sideToggle} onPress={() => setBothSides(!bothSides)}>
+              <Text style={styles.sideToggleText}>{bothSides ? "☑" : "☐"} Both sides for one-sided poses with no side chosen</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={styles.startBtn} onPress={start} activeOpacity={0.85}>
               <Text style={styles.startText}>▶ Start</Text>
             </TouchableOpacity>
@@ -196,7 +202,9 @@ const styles = StyleSheet.create({
   title: { color: TEAL, fontSize: 28, fontWeight: "600", textAlign: "center" },
   meta: { color: MUTED, fontSize: 14, marginTop: 6, marginBottom: 24 },
   label: { color: TEXT, fontSize: 14, marginBottom: 10 },
-  holdRow: { flexDirection: "row", gap: 10, marginBottom: 32 },
+  holdRow: { flexDirection: "row", gap: 10, marginBottom: 20 },
+  sideToggle: { marginBottom: 28, paddingVertical: 6 },
+  sideToggleText: { color: TEXT, fontSize: 14 },
   holdChip: { backgroundColor: CARD, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8 },
   holdChipActive: { backgroundColor: TEAL },
   holdText: { color: MUTED, fontSize: 14 },
