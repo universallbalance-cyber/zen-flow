@@ -5,6 +5,7 @@ import {
 } from "react-native";
 import { poses, categories } from "../data/poses";
 import { PoseThumbnail } from "../components/PoseImage";
+import SequencePlayer from "../components/SequencePlayer";
 
 const BG = "#1a2535";
 const CARD = "#223044";
@@ -19,6 +20,7 @@ export default function SequenceScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [filterCategory, setFilterCategory] = useState("All");
   const [viewingSaved, setViewingSaved] = useState(null);
+  const [player, setPlayer] = useState(null); // { title, poses } | null
 
   const filteredPoses = filterCategory === "All" ? poses : poses.filter((p) => p.category === filterCategory);
 
@@ -141,6 +143,16 @@ export default function SequenceScreen() {
           <Text style={styles.outlineBtnText}>+ Add Pose</Text>
         </TouchableOpacity>
 
+        {sequence.length > 0 && (
+          <TouchableOpacity
+            style={styles.playBtn}
+            onPress={() => setPlayer({ title: sequenceName || "My Sequence", poses: sequence })}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.playBtnText}>▶ Play Sequence</Text>
+          </TouchableOpacity>
+        )}
+
         <View style={styles.actionRow}>
           <TouchableOpacity style={styles.btn} onPress={saveSequence} activeOpacity={0.8}>
             <Text style={styles.btnText}>Save</Text>
@@ -178,8 +190,11 @@ export default function SequenceScreen() {
                       <Text key={i} style={styles.savedPoseItem}>{i + 1}. {p.name}</Text>
                     ))}
                     <View style={styles.savedBtnRow}>
-                      <TouchableOpacity style={styles.loadBtn} onPress={() => loadSequence(saved)}>
-                        <Text style={styles.loadBtnText}>Load</Text>
+                      <TouchableOpacity style={styles.playSavedBtn} onPress={() => setPlayer({ title: saved.name, poses: saved.poses })}>
+                        <Text style={styles.loadBtnText}>▶ Play</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.savedShareBtn} onPress={() => loadSequence(saved)}>
+                        <Text style={styles.savedShareText}>Load</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.savedShareBtn}
@@ -200,6 +215,13 @@ export default function SequenceScreen() {
 
         <View style={{ height: 24 }} />
       </ScrollView>
+
+      <SequencePlayer
+        visible={player !== null}
+        title={player ? player.title : ""}
+        poses={player ? player.poses : []}
+        onClose={() => setPlayer(null)}
+      />
 
       <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
         <View style={styles.modalOverlay}>
@@ -265,6 +287,9 @@ const styles = StyleSheet.create({
   outlineBtn: { marginHorizontal: 16, marginTop: 8, borderRadius: 50, borderWidth: 1.5, borderColor: TEAL, paddingVertical: 13, alignItems: "center" },
   outlineBtnText: { color: TEAL, fontSize: 15, fontWeight: "500" },
   actionRow: { flexDirection: "row", marginHorizontal: 16, marginTop: 10, gap: 10 },
+  playBtn: { marginHorizontal: 16, marginTop: 10, backgroundColor: TEAL, borderRadius: 50, paddingVertical: 14, alignItems: "center" },
+  playBtnText: { color: "#0e1f2e", fontSize: 16, fontWeight: "600" },
+  playSavedBtn: { flex: 1, backgroundColor: TEAL, borderRadius: 50, paddingVertical: 10, alignItems: "center" },
   btn: { flex: 1, backgroundColor: TEAL, borderRadius: 50, paddingVertical: 14, alignItems: "center" },
   btnText: { color: "#0e1f2e", fontSize: 15, fontWeight: "600" },
   shareBtn: { flex: 1, borderRadius: 50, borderWidth: 1.5, borderColor: TEAL, paddingVertical: 14, alignItems: "center" },

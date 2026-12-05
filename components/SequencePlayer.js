@@ -1,0 +1,220 @@
+import React, { useEffect, useState } from "react";
+import { Modal, View, Text, TouchableOpacity, StyleSheet, SafeAreaView } from "react-native";
+import * as Speech from "expo-speech";
+import { PoseImage } from "./PoseImage";
+
+const BG = "#1a2535";
+const CARD = "#223044";
+const TEAL = "#2dd4c0";
+const TEXT = "#d0dcea";
+const MUTED = "#a0b0c8";
+
+const HOLD_OPTIONS = [15, 30, 45, 60];
+
+// Poses held "each side" play twice: right, then left.
+function buildSteps(poses) {
+  const steps = [];
+  poses.forEach((pose) => {
+    if (/each side/i.test(pose.duration || "")) {
+      steps.push({ pose, side: "Right side" });
+      steps.push({ pose, side: "Left side" });
+    } else {
+      steps.push({ pose, side: null });
+    }
+  });
+  return steps;
+}
+
+function say(text) {
+  try {
+    Speech.stop();
+    Speech.speak(text, { rate: 0.9 });
+  } catch (e) {}
+}
+
+function labelFor(step) {
+  return step.side ? `${step.pose.name}, ${step.side}` : step.pose.name;
+}
+
+export default function SequencePlayer({ visible, title, poses, onClose }) {
+  const [stage, setStage] = useState("ready"); // ready | playing | done
+  const [holdSeconds, setHoldSeconds] = useState(30);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [index, setIndex] = useState(0);
+  const [remaining, setRemaining] = useState(30);
+  const [paused, setPaused] = useState(false);
+
+  const steps = buildSteps(poses || []);
+  const step = steps[index];
+
+  // Reset whenever the player is opened.
+  useEffect(() => {
+    if (visible) {
+      setStage("ready");
+      setIndex(0);
+      setPaused(false);
+    } else {
+      try { Speech.stop(); } catch (e) {}
+    }
+  }, [visible]);
+
+  // Countdown. One tick per second while playing.
+  useEffect(() => {
+    if (stage !== "playing" || paused) return;
+    if (remaining <= 0) {
+      goTo(index + 1);
+      return;
+    }
+    const t = setTimeout(() => setRemaining((r) => r - 1), 1000);
+    return () => clearTimeout(t);
+  }, [stage, paused, remaining]);
+
+  const goTo = (next) => {
+    if (next >= steps.length) {
+      setStage("done");
+      if (voiceOn) say("Sequence complete. Namaste.");
+      return;
+    }
+    const target = Math.max(0, next);
+    setIndex(target);
+    setRemaining(holdSeconds);
+    if (voiceOn) say(labelFor(steps[target]));
+  };
+
+  const start = () => {
+    setStage("playing");
+    setIndex(0);
+    setRemaining(holdSeconds);
+    setPaused(false);
+    // Speak straight from the tap so mobile browsers allow audio.
+    if (voiceOn) say(`Let's begin. ${labelFor(steps[0])}`);
+  };
+
+  const toggleVoice = () => {
+    if (voiceOn) {
+      try { Speech.stop(); } catch (e) {}
+    }
+    setVoiceOn(!voiceOn);
+  };
+
+  const close = () => {
+    try { Speech.stop(); } catch (e) {}
+    onClose();
+  };
+
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={close}>
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.topRow}>
+          <TouchableOpacity onPress={close} style={styles.topBtn}>
+            <Text style={styles.topBtnText}>✕ Close</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={toggleVoice} style={styles.topBtn}>
+            <Text style={styles.topBtnText}>{voiceOn ? "🔊 Voice on" : "🔇 Voice off"}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {stage === "ready" && (
+          <View style={styles.center}>
+            <Text style={styles.title}>{title || "Your Sequence"}</Text>
+            <Text style={styles.meta}>
+              {steps.length} step{steps.length !== 1 ? "s" : ""} · {fmt(steps.length * holdSeconds)} total
+            </Text>
+            <Text style={styles.label}>Hold each pose for</Text>
+            <View style={styles.holdRow}>
+              {HOLD_OPTIONS.map((s) => (
+                <TouchableOpacity
+                  key={s}
+                  style={[styles.holdChip, holdSeconds === s && styles.holdChipActive]}
+                  onPress={() => setHoldSeconds(s)}
+                >
+                  <Text style={[styles.holdText, holdSeconds === s && styles.holdTextActive]}>{s}s</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TouchableOpacity style={styles.startBtn} onPress={start} activeOpacity={0.85}>
+              <Text style={styles.startText}>▶ Start</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {stage === "playing" && step && (
+          <View style={styles.center}>
+            <Text style={styles.progress}>
+              {index + 1} of {steps.length}
+            </Text>
+            <View style={styles.imageWrap}>
+              <PoseImage poseId={step.pose.id} size={260} />
+            </View>
+            <Text style={styles.poseName}>{step.pose.name}</Text>
+            <Text style={styles.sanskrit}>{step.pose.sanskrit}</Text>
+            <Text style={styles.side}>{step.side || " "}</Text>
+            <Text style={styles.timer}>{fmt(Math.max(remaining, 0))}</Text>
+            <View style={styles.bar}>
+              <View style={[styles.barFill, { width: `${((index + 1) / steps.length) * 100}%` }]} />
+            </View>
+            <View style={styles.controls}>
+              <TouchableOpacity style={styles.ctrlBtn} onPress={() => goTo(index - 1)} disabled={index === 0}>
+                <Text style={[styles.ctrlText, index === 0 && { opacity: 0.3 }]}>⏮ Back</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.pauseBtn} onPress={() => setPaused(!paused)}>
+                <Text style={styles.pauseText}>{paused ? "▶ Resume" : "⏸ Pause"}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.ctrlBtn} onPress={() => goTo(index + 1)}>
+                <Text style={styles.ctrlText}>Next ⏭</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {stage === "done" && (
+          <View style={styles.center}>
+            <Text style={styles.doneEmoji}>🪷</Text>
+            <Text style={styles.title}>Namaste</Text>
+            <Text style={styles.meta}>Sequence complete</Text>
+            <TouchableOpacity style={styles.startBtn} onPress={start} activeOpacity={0.85}>
+              <Text style={styles.startText}>↻ Play again</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={close} style={{ marginTop: 16 }}>
+              <Text style={styles.topBtnText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: BG },
+  topRow: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 12 },
+  topBtn: { paddingVertical: 8, paddingHorizontal: 4 },
+  topBtnText: { color: MUTED, fontSize: 14 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  title: { color: TEAL, fontSize: 28, fontWeight: "600", textAlign: "center" },
+  meta: { color: MUTED, fontSize: 14, marginTop: 6, marginBottom: 24 },
+  label: { color: TEXT, fontSize: 14, marginBottom: 10 },
+  holdRow: { flexDirection: "row", gap: 10, marginBottom: 32 },
+  holdChip: { backgroundColor: CARD, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8 },
+  holdChipActive: { backgroundColor: TEAL },
+  holdText: { color: MUTED, fontSize: 14 },
+  holdTextActive: { color: "#0e1f2e", fontWeight: "600" },
+  startBtn: { backgroundColor: TEAL, borderRadius: 50, paddingVertical: 14, paddingHorizontal: 48 },
+  startText: { color: "#0e1f2e", fontSize: 17, fontWeight: "600" },
+  progress: { color: MUTED, fontSize: 13, marginBottom: 10 },
+  imageWrap: { width: "100%", maxWidth: 340 },
+  poseName: { color: TEAL, fontSize: 26, fontWeight: "600", marginTop: 16, textAlign: "center" },
+  sanskrit: { color: MUTED, fontSize: 14, fontStyle: "italic", marginTop: 2 },
+  side: { color: TEXT, fontSize: 16, marginTop: 6, minHeight: 22 },
+  timer: { color: TEXT, fontSize: 56, fontWeight: "300", marginTop: 12 },
+  bar: { width: "100%", maxWidth: 340, height: 4, backgroundColor: CARD, borderRadius: 2, marginTop: 8, overflow: "hidden" },
+  barFill: { height: 4, backgroundColor: TEAL },
+  controls: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 24 },
+  ctrlBtn: { paddingVertical: 12, paddingHorizontal: 10 },
+  ctrlText: { color: TEXT, fontSize: 15 },
+  pauseBtn: { borderWidth: 1.5, borderColor: TEAL, borderRadius: 50, paddingVertical: 12, paddingHorizontal: 28 },
+  pauseText: { color: TEAL, fontSize: 16, fontWeight: "500" },
+  doneEmoji: { fontSize: 56, marginBottom: 8 },
+});
