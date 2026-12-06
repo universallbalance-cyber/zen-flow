@@ -12,6 +12,8 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { webSafeTop } from "../utils/safeTop";
+
 const JOURNAL_STORAGE_KEY = "zenflow.journal.entries";
 
 const BG = "#1a2535";
@@ -319,7 +321,7 @@ export default function JournalScreen() {
 const styles = StyleSheet.create({
   // No bottom padding: the tab bar already clears the home indicator, so adding it here
   // would leave a gap above the tab bar and cut off the bottom of the page.
-  safe: { flex: 1, backgroundColor: BG, paddingBottom: 0 },
+  safe: { flex: 1, backgroundColor: BG, paddingBottom: 0, ...webSafeTop },
   scroll: { flex: 1, backgroundColor: BG },
   header: { alignItems: "center", paddingTop: 24, paddingBottom: 8 },
   title: { fontSize: 30, fontWeight: "600", color: TEAL, letterSpacing: 1 },

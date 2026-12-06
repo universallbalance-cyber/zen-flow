@@ -8,6 +8,8 @@ import { notify, confirmAction } from "../utils/dialog";
 import { PoseThumbnail } from "../components/PoseImage";
 import SequencePlayer from "../components/SequencePlayer";
 
+import { webSafeTop } from "../utils/safeTop";
+
 const BG = "#1a2535";
 const CARD = "#223044";
 const TEAL = "#2dd4c0";
@@ -272,7 +274,7 @@ export default function SequenceScreen() {
 const styles = StyleSheet.create({
   // No bottom padding: the tab bar already clears the home indicator, so adding it here
   // would leave a gap above the tab bar and cut off the bottom of the page.
-  safe: { flex: 1, backgroundColor: BG, paddingBottom: 0 },
+  safe: { flex: 1, backgroundColor: BG, paddingBottom: 0, ...webSafeTop },
   scroll: { flex: 1, backgroundColor: BG },
   header: { alignItems: "center", paddingTop: 24, paddingBottom: 8 },
   title: { fontSize: 30, fontWeight: "600", color: TEAL, letterSpacing: 1 },
